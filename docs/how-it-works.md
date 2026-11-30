@@ -95,13 +95,13 @@ The math is in [`src-tauri/src/geometry.rs`](../src-tauri/src/geometry.rs), with
 
 ## 6. Updates
 
-The app checks `https://github.com/AloeVeraZ/promptagotchi/releases/latest/download/latest.json` a few seconds after launch, every 6 hours after that, and whenever you click the button in the top right of the app window. That file names the newest version and, per platform, a `.app.tar.gz` and its signature.
+The app checks `https://raw.githubusercontent.com/AloeVeraZ/promptagotchi/updates/latest.json` a few seconds after launch, every 6 hours after that, and whenever you click the button in the top right of the app window. That file names the newest version and, per platform, a `.app.tar.gz` and its signature.
 
 - **Newer version out:** the button turns green ("Update to 0.4.0").
 - **Click it:** the bundle downloads, its signature is checked against the public key built into the app (`plugins.updater.pubkey` in `tauri.conf.json`), the app is replaced in place, and it reopens.
 - **No network:** the background check fails quietly and the button stays as it was.
 
-The code is in [`src-tauri/src/updater.rs`](../src-tauri/src/updater.rs); `scripts/build-mac.sh` makes the signed bundle and `latest.json`, and `scripts/release.sh` publishes them.
+The code is in [`src-tauri/src/updater.rs`](../src-tauri/src/updater.rs); `scripts/build-mac.sh` makes the signed bundle and `latest.json`, and `scripts/release.sh` publishes them: the release itself only carries the `.dmg`, and the update files go on the `updates` branch, which only ever holds the newest version.
 
 ## Files
 

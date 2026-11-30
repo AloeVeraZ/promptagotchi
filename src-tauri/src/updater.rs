@@ -1,8 +1,8 @@
 //! Updates from GitHub Releases.
 //!
-//! Every release on github.com/AloeVeraZ/promptagotchi carries a `latest.json` (written by
-//! scripts/build-mac.sh) that names the newest version and a signed `Promptagotchi.app.tar.gz`.
-//! The app checks `releases/latest/download/latest.json` when it starts (and every few hours
+//! The `updates` branch of github.com/AloeVeraZ/promptagotchi holds a `latest.json` (written by
+//! scripts/build-mac.sh, published by scripts/release.sh) that names the newest version and a
+//! signed `Promptagotchi.app.tar.gz`. The app checks that file when it starts (and every few hours
 //! after), and the Update button in the top right of the app window lights up when there's a
 //! newer version. Clicking it downloads the bundle, checks its signature against the public key
 //! in tauri.conf.json (so only builds signed with the release key install), swaps the app in

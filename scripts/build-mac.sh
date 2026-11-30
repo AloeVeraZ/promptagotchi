@@ -1,9 +1,10 @@
 #!/bin/bash
 # Builds Promptagotchi.app (Rust core via Tauri) and a drag-to-Applications disk image:
 #   dist/Promptagotchi-<version>-macOS-<arch>.dmg
-# plus what the in-app Update button needs (upload all of it to the GitHub release):
+# plus what the in-app Update button needs. scripts/release.sh puts these on the repo's
+# `updates` branch (not on the release, which only carries the .dmg):
 #   dist/Promptagotchi-<version>-macOS-<arch>.app.tar.gz      the app, for updating in place
-#   dist/Promptagotchi-<version>-macOS-<arch>.app.tar.gz.sig  its signature
+#   dist/Promptagotchi-<version>-macOS-<arch>.app.tar.gz.sig  its signature (also inside latest.json)
 #   dist/latest.json                                          tells installed apps what's new
 #
 # Updates are signed with the private key in ~/.tauri/promptagotchi.key (or
@@ -62,7 +63,7 @@ npx tauri signer sign "$tarball" >/dev/null
 [ -s "$tarball.sig" ] || { echo "signing the update bundle failed"; exit 1; }
 case "$arch" in arm64) platform=darwin-aarch64 ;; x64) platform=darwin-x86_64 ;; *) platform="darwin-$arch" ;; esac
 VERSION="$version" PLATFORM="$platform" SIG="$(cat "$tarball.sig")" \
-URL="https://github.com/$repo/releases/download/v$version/$base.app.tar.gz" \
+URL="https://raw.githubusercontent.com/$repo/updates/$base.app.tar.gz" \
 node -e '
   const fs = require("fs");
   const out = "dist/latest.json";

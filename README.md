@@ -150,7 +150,7 @@ Full details, including every file it touches, are in **[docs/how-it-works.md](d
 
 ## Privacy
 
-Everything stays on your machine. The one network request Promptagotchi makes is the update check: it downloads a small `latest.json` from this repo's GitHub Releases at launch, every few hours after, and when you click **Update**. It sends nothing about you or your sessions. The hook server only listens on localhost, needs a per-install token, and rejects browser requests. Prompts and commands are shown in the overlay and never stored.
+Everything stays on your machine. The one network request Promptagotchi makes is the update check: it downloads a small `latest.json` from this repo's `updates` branch on GitHub at launch, every few hours after, and when you click **Update**. It sends nothing about you or your sessions. The hook server only listens on localhost, needs a per-install token, and rejects browser requests. Prompts and commands are shown in the overlay and never stored.
 
 ## Platform support
 
@@ -180,7 +180,7 @@ Installed apps only accept updates signed with the release key, `~/.tauri/prompt
 
 1. Bump the version in `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `src-tauri/Cargo.lock`.
 2. Commit and push `main`.
-3. Run `npm run release`. It builds, signs the update bundle, and publishes the release as **Latest** with the `.dmg`, the `.app.tar.gz` (+ `.sig`) and `latest.json`. Installed apps see it within a few hours, or right away when someone clicks **Update**.
+3. Run `npm run release`. It builds, publishes the release as **Latest** with one download (the `.dmg`), then puts `latest.json` and the signed `.app.tar.gz` on the repo's `updates` branch. Installed apps see it within a few hours, or right away when someone clicks **Update**.
 
 ## Roadmap
 

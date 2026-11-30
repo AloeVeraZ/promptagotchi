@@ -44,7 +44,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY0MzhDNUI2RjMxMTk1MTIKUldRU2xSSHp0c1U0WkRDMGpPTFMzdy8ya0tkODNYU2tRRC96NTRsQ2ppN0JTVlhOVk5DUjNwTGUK",
       "endpoints": [
-        "https://github.com/AloeVeraZ/promptagotchi/releases/latest/download/latest.json"
+        "https://raw.githubusercontent.com/AloeVeraZ/promptagotchi/updates/latest.json"
       ]
     }
   }

@@ -273,7 +273,9 @@
     const el = document.createElement('div');
     el.className = 'card';
     el.dataset.key = key;
-    el.innerHTML = '<button class="x" title="Close this card">×</button><div class="info"></div><div class="subslot"></div><div class="tail"></div><div class="qslot"></div>';
+    el.innerHTML = '<button class="x" title="Close this card">×</button><div class="info"></div>'
+      + '<div class="agents" hidden><div class="wrow"><span class="caret" title="Hover to see the subagents">▸</span><span class="wlabel">Working</span><span class="dots"><i></i><i></i><i></i></span><span class="wcount"></span></div><div class="subs"></div></div>'
+      + '<div class="actslot"></div><div class="tail"></div><div class="qslot"></div>';
     el.querySelector('.x').addEventListener('click', (e) => {
       e.stopPropagation();
       window.pet.dismiss(key);
@@ -282,25 +284,32 @@
       if (e.target.closest('.q') || e.target.closest('.subs') || e.target.closest('.x')) return;
       openFrom(el, key);
     });
-    // Hover a card to unfold every subagent under it.
+    // Hover the ▸ next to "Working" and the subagents drop down under it. They stay open while
+    // the cursor is anywhere on that row or the list, and fold back up when it leaves.
+    const agents = el.querySelector('.agents');
     const fold = (open) => {
+      if (open && !el.classList.contains('has-subs')) open = false;
+      if (open === !!el._dropOpen) return;
       const stick = atPetEnd();
-      el._hover = open;
+      el._dropOpen = open;
       el.classList.toggle('expanded', open);
       fitToCards();
       if (stick) scrollToPetEnd();
-      if (open) el.scrollIntoView({ block: 'nearest' }); // show the whole unfolded card
+      if (open) el.scrollIntoView({ block: 'nearest' }); // show the whole dropdown
       updateFade();
     };
-    el.addEventListener('mouseenter', () => fold(true));
-    el.addEventListener('mouseleave', () => fold(false));
+    agents.addEventListener('mouseenter', () => fold(true));
+    agents.addEventListener('mouseleave', () => fold(false));
     return el;
   }
 
   function updateCard(el, s) {
     const kind = s.state === 'done' && s.attention && s.attention.kind === 'error' ? 'error' : s.state;
     const closable = kind === 'done' || kind === 'error' || kind === 'idle' || kind === 'ended' || (kind === 'question' && !s.question && s.attention && s.attention.ask);
-    el.className = `card ${kind}${s._quiet ? ' quiet' : ''}${closable ? ' closable' : ''}${el._hover ? ' expanded' : ''}`;
+    const subsList = s.subagents || [];
+    const nSubs = subsList.length;
+    el.className = `card ${kind}${s._quiet ? ' quiet' : ''}${closable ? ' closable' : ''}${nSubs ? ' has-subs' : ''}${el._dropOpen && nSubs ? ' expanded' : ''}`;
+    if (!nSubs && el._dropOpen) el._dropOpen = false;
     const info = el.querySelector('.info');
 
     let time = '';
@@ -319,31 +328,41 @@
       const pct = Math.round(((s.plan.step - 1) / s.plan.total) * 100);
       html += `<div class="plan"><span class="txt">Step ${s.plan.step}/${s.plan.total} · ${esc(s.plan.text)}</span><div class="bar"><div style="width:${pct}%"></div></div></div>`;
     }
-    if (s.state === 'working' || (s.state === 'question' && !s.question)) {
-      if (s.activity) html += `<div class="activity"><span class="ico">${esc(icon(s.activity.icon))}</span><span class="txt">${esc(s.activity.text)}</span></div>`;
-      else if (s.state === 'working') html += `<div class="activity"><span class="ico">…</span><span class="txt">Working</span></div>`;
-    }
     if (info.innerHTML !== html) info.innerHTML = html;
 
-    // Subagents: one line folded, all of them (scrollable) when you hover the card.
-    const subslot = el.querySelector('.subslot');
-    let subs = '';
-    if (s.subagents && s.subagents.length) {
-      const n = s.subagents.length;
-      subs += `<div class="subs-head"><span class="ico">◆</span><span class="txt">${n} subagent${n === 1 ? '' : 's'} running</span>${n > 1 ? '<span class="hint">hover to see all</span>' : ''}</div><div class="subs">`;
-      for (const a of s.subagents) {
+    // "▸ Working •••": built once per card so the bouncing dots never restart. The ▸ (and the
+    // dropdown under it) only shows when this session has subagents running.
+    const agents = el.querySelector('.agents');
+    const showRow = s.state === 'working' || nSubs > 0;
+    agents.hidden = !showRow;
+    if (showRow) {
+      const label = s.state === 'working' ? 'Working' : `${nSubs} subagent${nSubs === 1 ? '' : 's'}`;
+      const wlabel = agents.querySelector('.wlabel');
+      if (wlabel.textContent !== label) wlabel.textContent = label;
+      agents.querySelector('.dots').hidden = s.state !== 'working';
+      const count = s.state === 'working' && nSubs ? `${nSubs} subagent${nSubs === 1 ? '' : 's'}` : '';
+      const wcount = agents.querySelector('.wcount');
+      if (wcount.textContent !== count) wcount.textContent = count;
+      let subs = '';
+      for (const a of subsList) {
         subs += `<div class="sub"><span class="spin"></span><span class="kind">${esc(a.type)}</span><span class="txt">${esc(a.description)}${a.activity ? ' — ' + esc(a.activity) : ''}</span></div>`;
       }
-      subs += '</div>';
+      const list = agents.querySelector('.subs');
+      if (list._html !== subs) {
+        const keepScroll = list.scrollTop;
+        list.innerHTML = subs;
+        list._html = subs;
+        list.scrollTop = keepScroll;
+      }
     }
-    if (subslot._html !== subs) {
-      const list = subslot.querySelector('.subs');
-      const keepScroll = list ? list.scrollTop : 0;
-      subslot.innerHTML = subs;
-      subslot._html = subs;
-      const next = subslot.querySelector('.subs');
-      if (next) next.scrollTop = keepScroll;
+
+    // What the main session itself is doing right now.
+    html = '';
+    if ((s.state === 'working' || (s.state === 'question' && !s.question)) && s.activity) {
+      html += `<div class="activity"><span class="ico">${esc(icon(s.activity.icon))}</span><span class="txt">${esc(s.activity.text)}</span></div>`;
     }
+    const actslot = el.querySelector('.actslot');
+    if (actslot.innerHTML !== html) actslot.innerHTML = html;
 
     html = '';
     if (s.state === 'question' && !s.question && s.attention) {

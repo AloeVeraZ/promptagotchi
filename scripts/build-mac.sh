@@ -1,6 +1,14 @@
 #!/bin/bash
 # Builds Promptagotchi.app (Rust core via Tauri) and a drag-to-Applications disk image:
 #   dist/Promptagotchi-<version>-macOS-<arch>.dmg
+# plus what the in-app Update button needs (upload all of it to the GitHub release):
+#   dist/Promptagotchi-<version>-macOS-<arch>.app.tar.gz      the app, for updating in place
+#   dist/Promptagotchi-<version>-macOS-<arch>.app.tar.gz.sig  its signature
+#   dist/latest.json                                          tells installed apps what's new
+#
+# Updates are signed with the private key in ~/.tauri/promptagotchi.key (or
+# TAURI_SIGNING_PRIVATE_KEY / TAURI_SIGNING_PRIVATE_KEY_PATH). Keep it safe and never commit it:
+# installed apps only accept updates signed with it.
 #
 #   npm run dist:mac                 # for this Mac (arm64 or x64)
 #   ARCH=x64 npm run dist:mac        # for Intel Macs
@@ -16,6 +24,14 @@ version=$(node -p "require('./package.json').version")
 arch="${ARCH:-$(uname -m | sed 's/x86_64/x64/')}"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+repo="AloeVeraZ/promptagotchi"
+
+key_path="${TAURI_SIGNING_PRIVATE_KEY_PATH:-$HOME/.tauri/promptagotchi.key}"
+if [ -z "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
+  [ -f "$key_path" ] || { echo "No update signing key at $key_path (set TAURI_SIGNING_PRIVATE_KEY_PATH)."; exit 1; }
+  export TAURI_SIGNING_PRIVATE_KEY="$(cat "$key_path")"
+fi
+export TAURI_SIGNING_PRIVATE_KEY_PASSWORD="${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}"
 
 echo "› Icon"
 xcrun swiftc -O -o "$work/MakeIcon" build/mac/MakeIcon.swift 2>/dev/null
@@ -35,8 +51,32 @@ fi
 [ -d "$app" ] || { echo "build failed: no $app"; exit 1; }
 codesign --force --deep -s - "$app" 2>/dev/null
 
-echo "› Disk image"
+echo "› Update bundle"
 mkdir -p dist
+base="Promptagotchi-$version-macOS-$arch"
+tarball="$here/dist/$base.app.tar.gz"
+# Packed after codesign, so it's the very same app that's in the disk image.
+rm -f "$tarball" "$tarball.sig"
+COPYFILE_DISABLE=1 tar -czf "$tarball" -C "$(dirname "$app")" Promptagotchi.app
+npx tauri signer sign "$tarball" >/dev/null
+[ -s "$tarball.sig" ] || { echo "signing the update bundle failed"; exit 1; }
+case "$arch" in arm64) platform=darwin-aarch64 ;; x64) platform=darwin-x86_64 ;; *) platform="darwin-$arch" ;; esac
+VERSION="$version" PLATFORM="$platform" SIG="$(cat "$tarball.sig")" \
+URL="https://github.com/$repo/releases/download/v$version/$base.app.tar.gz" \
+node -e '
+  const fs = require("fs");
+  const out = "dist/latest.json";
+  let doc = {};
+  try { doc = JSON.parse(fs.readFileSync(out, "utf8")); } catch {}
+  if (doc.version !== process.env.VERSION) doc = { platforms: {} };
+  doc.version = process.env.VERSION;
+  doc.notes = `Promptagotchi ${process.env.VERSION}`;
+  doc.pub_date = new Date().toISOString();
+  doc.platforms = Object.assign(doc.platforms || {}, { [process.env.PLATFORM]: { signature: process.env.SIG, url: process.env.URL } });
+  fs.writeFileSync(out, JSON.stringify(doc, null, 2) + "\n");
+'
+
+echo "› Disk image"
 dmg="$here/dist/Promptagotchi-$version-macOS-$arch.dmg"
 stage="$work/stage"
 vol="Promptagotchi"
@@ -86,3 +126,4 @@ hdiutil detach -quiet "/Volumes/$vol"
 rm -f "$dmg"
 hdiutil convert -quiet "$rw" -format UDZO -imagekey zlib-level=9 -o "$dmg"
 echo "✓ Built $dmg ($(du -h "$dmg" | cut -f1))"
+echo "✓ Update bundle $tarball (+ .sig) and dist/latest.json"

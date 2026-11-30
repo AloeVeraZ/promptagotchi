@@ -25,7 +25,7 @@ It types on its little laptop while Claude works, waves a question mark when a s
   | Claude is working | Types on its laptop (a number bubble shows how many sessions are working) |
   | Nothing going on | Stands around and blinks, then naps (**z z**) |
 
-- **Hover for the stack:** one card per session, with its title and project, the live activity ("Running: npm test", "Editing src/app.ts"), the current plan step ("Step 3/7 · Draw pixel pet"), and running subagents with what each is doing.
+- **Hover for the stack:** one card per session, with its title and project, the live activity ("Running: npm test", "Editing src/app.ts"), the current plan step ("Step 3/7 · Draw pixel pet"), and a **▸ Working •••** line. When the session has subagents running, hover the ▸ and they drop down, each with what it's doing.
 - **Answer from the pet:** permission prompts get **Allow / Deny** buttons. Claude's multiple-choice questions get the option buttons. See [Answering prompts](#answering-prompts).
 - **Click to jump:** click a card (or the pet itself, to go to whoever needs you most) and it opens that exact session. That's the Claude desktop app's Code tab, a Terminal.app / iTerm2 tab, or VS Code.
 - **Works with zero setup:** it reads Claude Code's own session status files. Connect the optional hooks for the live details.
@@ -40,6 +40,12 @@ It types on its little laptop while Claude works, waves a question mark when a s
 macOS says it can't verify the app? It isn't from the App Store or notarized. Click **Done**, double-click **Open Security Settings** in the disk image, click **Open Anyway**, then open Promptagotchi again. You only do this once.
 
 Quit it whenever you like (menu-bar critter → **Quit**). Opening the app again puts the pet right back.
+
+### Updating
+
+From 0.3.0 on, the app updates itself from this repo's [Releases](../../releases). When a newer release is out, the **Update** button in the top right of the app window turns green. Click it and Promptagotchi downloads the new version, checks its signature, installs it over itself and reopens. Click the button any other time to check right away.
+
+On 0.2.0? Download 0.3.0 from Releases once by hand; after that, use the button.
 
 It opens by itself when you log in, so the pet is always there. Turn that off in **Settings → Startup**.
 
@@ -84,7 +90,7 @@ Close the window and the pet keeps running; it lives in the menu bar.
 | Do this | To |
 | --- | --- |
 | Hover the pet | See your sessions: the three nearest the pet, and scroll for the rest |
-| Hover a session card | Unfold all of its subagents |
+| Hover the ▸ next to **Working** | Drop down that session's subagents |
 | Click the pet | Jump to the session that needs you (or pin the list open) |
 | Click a card | Open that exact session |
 | Press **×** on a card | Close a finished or closed session. They stay until you do. **Clear finished** closes them all. |
@@ -110,7 +116,8 @@ The button you press pops in a little pixel burst, and the prompt swipes off int
 
 Press <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>W</kbd> (change it in **Settings → Shortcuts**) and your cursor grows a pixel whip.
 
-- Bring it near your pet. Once you're close enough, the lash swings at the pet by itself, with a whiplash smear on fast swings.
+- Wind it up first: swinging the cursor around fast fills a **charge ring** around your hand (about half a second of hard swinging). Slow down and it drains. When it's full, the ring glows yellow and the lash crackles.
+- Then swing it at your pet. Fully charged and within reach, a fast swing throws the lash: it curls into a U, the U rolls out along the lash, and it snaps out straight onto the pet. Each throw spends the whole charge. Just hovering near the pet does nothing.
 - When it lands, it cracks, the pet flinches, and it goes into **⚡ Hustle mode** for a while. It types twice as fast and sweats, and the session list shows ⚡. Every hit adds time.
 - Misses are silent.
 
@@ -143,7 +150,7 @@ Full details, including every file it touches, are in **[docs/how-it-works.md](d
 
 ## Privacy
 
-Everything stays on your machine. Promptagotchi makes no network requests. The hook server only listens on localhost, needs a per-install token, and rejects browser requests. Prompts and commands are shown in the overlay and never stored.
+Everything stays on your machine. The one network request Promptagotchi makes is the update check: it downloads a small `latest.json` from this repo's GitHub Releases at launch, every few hours after, and when you click **Update**. It sends nothing about you or your sessions. The hook server only listens on localhost, needs a per-install token, and rejects browser requests. Prompts and commands are shown in the overlay and never stored.
 
 ## Platform support
 
@@ -157,7 +164,8 @@ Promptagotchi is a **Rust** app built with [Tauri](https://tauri.app). The Rust 
 ```bash
 npm start           # run it (debug build)
 npm test            # the Rust test suite (cargo test)
-npm run dist:mac    # Promptagotchi.app + .dmg in dist/
+npm run dist:mac    # Promptagotchi.app + .dmg + the signed update bundle and latest.json in dist/
+npm run release     # build and publish a GitHub release that installed apps can update to
 npm run build:pip   # regenerate Pip (also build:volt)
 npm run preview -- pets/mochi   # render a pet's frames to preview.png
 ```
@@ -165,6 +173,14 @@ npm run preview -- pets/mochi   # render a pet's frames to preview.png
 The pet-art scripts in `scripts/` are small Node helpers for drawing pets; they aren't part of the app.
 
 Set `PROMPTAGOTCHI_DEBUG=1` for logs. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+### Releasing an update
+
+Installed apps only accept updates signed with the release key, `~/.tauri/promptagotchi.key` (its public half is in `src-tauri/tauri.conf.json`). Keep it backed up and never commit it: without it, no installed copy can update again. To ship a release:
+
+1. Bump the version in `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `src-tauri/Cargo.lock`.
+2. Commit and push `main`.
+3. Run `npm run release`. It builds, signs the update bundle, and publishes the release as **Latest** with the `.dmg`, the `.app.tar.gz` (+ `.sig`) and `latest.json`. Installed apps see it within a few hours, or right away when someone clicks **Update**.
 
 ## Roadmap
 

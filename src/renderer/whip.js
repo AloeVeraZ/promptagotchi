@@ -1,9 +1,11 @@
 /*
  * Whip mode: a pixel whip that trails your cursor (a little rope simulation), drawn on a
- * click-through overlay covering the screen your cursor is on. Bring it within reach of your
- * pet and the lash swings at it by itself (no ring: it just happens); when it lands, it cracks
- * and the pet flinches into Hustle mode. Fast swings get a whiplash smear and speed lines.
- * Nothing makes a sound unless it actually hits the pet.
+ * click-through overlay covering the screen your cursor is on. First wind it up: swinging fast
+ * fills a charge ring around your hand (slowing down drains it). Fully charged, swing it at your
+ * pet fast enough while it's within reach and the lash throws a loop: it curls into a U, the U rolls out along
+ * the lash, and it snaps out straight onto the pet. Just hovering near the pet does nothing; you
+ * have to put some speed into it. When it lands, it cracks and the pet flinches into Hustle mode.
+ * Fast swings get a whiplash smear and speed lines. Nothing makes a sound unless it hits the pet.
  */
 (function () {
   'use strict';
@@ -14,6 +16,18 @@
   const SEG = 9;         // px between points
   const HANDLE = { dx: 16, dy: 18 };
   const CRACK_SPEED = 1500; // px/s at the tip
+  const STRIKE_SPEED = 950; // px/s your hand has to be moving for the lash to throw at the pet
+  // Charge: the whip has to be wound up before it can hit. Swinging fast fills the charge (the
+  // faster, the quicker: about half a second of hard swinging); slowing down drains it. Only a
+  // fully charged whip throws at the pet, and every throw spends the whole charge.
+  const CHARGE_MIN = 450;   // px/s: slower than this and the charge drains
+  const CHARGE_RATE = 650;  // charge per second = speed / CHARGE_RATE
+  const CHARGE_DRAIN = 0.9; // per second once you slow down
+  const CHARGE_GRACE = 250; // ms you can slow down for before it starts draining
+  const SPEED_WINDOW = 80;  // ms of hand movement averaged into that speed
+  const ARMED_MS = 180;     // a fast swing still counts this long after it (its momentum carries)
+  const STRIKE_MS = 420;    // curl (about a third), then roll out and snap straight
+  const ROPE = (N - 1) * SEG;
   const sparks = [];
   let hand = null;
   let pet = null;
@@ -22,8 +36,13 @@
   let lastT = performance.now();
   let lastCrack = 0;
   let lastStrike = 0;
-  let lastStrikeHand = null;
-  let strike = null; // { t0, from, to, dur } while the lash is swinging at the pet
+  let armedUntil = 0;
+  let charge = 0;           // 0..1
+  let chargeKeptUntil = 0;
+  let fullAt = 0;           // when it last became fully charged (for the flash)
+  let peakSpeed = 0;      // set while your swing is fast enough to throw the lash
+  let strike = null; // { t0, to, start, speed } while the lash is throwing at the pet
+  const handTrack = []; // recent { x, y, t } of the hand, for its speed
   const trail = [];  // recent lash shapes, for the whiplash motion blur
   const shocks = []; // crack shockwaves and snap streaks
   let vel = { x: 0, y: 0 }; // tip velocity (px/s)
@@ -74,6 +93,64 @@
     }
   }
 
+  /** How fast your hand is moving (px/s), over the last SPEED_WINDOW ms of cursor samples. */
+  function speedOfHand() {
+    const now = performance.now();
+    while (handTrack.length > 2 && now - handTrack[0].t > SPEED_WINDOW) handTrack.shift();
+    if (handTrack.length < 2) return 0;
+    const a = handTrack[0], b = handTrack[handTrack.length - 1];
+    if (now - b.t > 60) return 0; // the cursor has stopped
+    const dt = (b.t - a.t) / 1000;
+    return dt > 0.008 ? Math.hypot(b.x - a.x, b.y - a.y) / dt : 0;
+  }
+
+  const ease = (x) => x * x * (3 - 2 * x);
+
+  /**
+   * Where each rope point is during a throw, k = 0..1.
+   *
+   * The lash is laid out in "rope space": a distance along the line from your hand to the pet,
+   * and a height off that line. The first `a` of it runs straight out; the rest wraps a circle of
+   * radius r (a U) and trails back above itself. Rolling a forward from a0 to the full length
+   * moves the U along the lash, the top leg shortening as it goes (that's how a real whip throws
+   * its loop), until it's one straight line with the tip on the pet.
+   *   0.00 – 0.35  the lash curls from where it hung into the U
+   *   0.35 – 1.00  the U rolls out, faster and faster, and snaps straight
+   */
+  function strikeShape(H, T, k, from) {
+    const dx = T.x - H.x, dy = T.y - H.y;
+    const D = Math.min(ROPE, Math.hypot(dx, dy) || 1);
+    const u = { x: dx / (Math.hypot(dx, dy) || 1), y: dy / (Math.hypot(dx, dy) || 1) };
+    let n = { x: u.y, y: -u.x };                       // perpendicular, pointing up the screen
+    if (n.y > 0 || (n.y === 0 && n.x * (H.x - innerWidth / 2) < 0)) n = { x: -n.x, y: -n.y };
+    const r = ROPE * 0.15;
+    const a0 = (ROPE - Math.PI * r) / 2;               // the U's legs start out the same length
+    const curl = Math.min(1, k / 0.35);
+    const roll = k <= 0.35 ? 0 : Math.pow((k - 0.35) / 0.65, 1.6);
+    const a = a0 + (ROPE - a0) * roll;
+    const along = D / ROPE;                            // squeeze to the pet's distance
+    const tall = 0.55 + 0.45 * along;
+    const out = [];
+    for (let i = 0; i < N; i++) {
+      const l = i * SEG;
+      let x, y;
+      if (l <= a) { x = l; y = 0; }
+      else {
+        const th = (l - a) / r;
+        if (th <= Math.PI) { x = a + r * Math.sin(th); y = r * (1 - Math.cos(th)); }
+        else { x = a - (l - a - Math.PI * r); y = 2 * r; }
+      }
+      const p = { x: H.x + u.x * x * along + n.x * y * tall, y: H.y + u.y * x * along + n.y * y * tall };
+      if (curl < 1 && from[i]) {
+        const w = ease(curl);
+        p.x = from[i].x + (p.x - from[i].x) * w;
+        p.y = from[i].y + (p.y - from[i].y) * w;
+      }
+      out.push(p);
+    }
+    return out;
+  }
+
   function step(t) {
     requestAnimationFrame(step);
     const dt = Math.min(0.05, (t - lastT) / 1000);
@@ -82,26 +159,34 @@
     if (!hand) return;
     if (!pts.length) reset(hand.x, hand.y);
 
-    // Auto-strike: once the handle is within the lash's reach of the pet, the lash swings at it
-    // by itself. Only a lash that actually lands on the pet counts (and makes a sound).
+    // Strike: only when the pet is within the lash's reach AND you're swinging, not just
+    // hovering near it. The hand's speed comes from timestamped cursor samples, smoothed.
     const handleTip = { x: hand.x + HANDLE.dx, y: hand.y + HANDLE.dy };
     const target = pet ? { x: pet.x + pet.w / 2, y: pet.y + pet.h * 0.62 } : null;
-    const reach = (N - 1) * SEG * 0.9;
+    const reach = ROPE * 0.9;
     const dToPet = target ? Math.hypot(target.x - handleTip.x, target.y - handleTip.y) : Infinity;
     const inRange = dToPet < reach;
-    if (target && !strike && inRange && t - lastStrike > 650) {
-      const moved = !lastStrikeHand || Math.hypot(hand.x - lastStrikeHand.x, hand.y - lastStrikeHand.y) > 24;
-      if (moved) strike = { t0: t, from: { x: pts[N - 1].x, y: pts[N - 1].y }, to: target, dur: 180 };
+    const handSpeed = speedOfHand();
+    if (!strike) {
+      const was = charge;
+      if (handSpeed >= CHARGE_MIN) {
+        charge = Math.min(1, charge + dt * (handSpeed / CHARGE_RATE));
+        chargeKeptUntil = t + CHARGE_GRACE;
+      } else if (t > chargeKeptUntil) {
+        charge = Math.max(0, charge - dt * CHARGE_DRAIN);
+      }
+      if (was < 1 && charge >= 1) fullAt = t;
     }
-    let pin = null;
-    if (strike) {
-      const k = Math.min(1, (t - strike.t0) / strike.dur);
-      const e = k * k; // speeds up into the hit
-      pin = {
-        x: strike.from.x + (strike.to.x - strike.from.x) * e,
-        y: strike.from.y + (strike.to.y - strike.from.y) * e - Math.sin(Math.PI * k) * 60,
-      };
+    const charged = charge >= 1;
+    if (handSpeed >= STRIKE_SPEED) { armedUntil = t + ARMED_MS; peakSpeed = Math.max(peakSpeed, handSpeed); }
+    else if (t > armedUntil) peakSpeed = 0;
+    if (target && !strike && charged && inRange && t <= armedUntil && t - lastStrike > 650) {
+      strike = { t0: t, to: target, start: pts.map((p) => ({ x: p.x, y: p.y })), speed: peakSpeed };
+      armedUntil = 0;
+      charge = 0;
     }
+    let shape = null;
+    if (strike) shape = strikeShape(handleTip, strike.to, Math.min(1, (t - strike.t0) / STRIKE_MS), strike.start);
 
     // Verlet rope: the first point is the end of the handle, the rest swing under gravity.
     const p0 = pts[0];
@@ -123,7 +208,14 @@
         else { a.x += dx * diff * 0.5; a.y += dy * diff * 0.5; b.x -= dx * diff * 0.5; b.y -= dy * diff * 0.5; }
       }
       pts[0].x = handleTip.x; pts[0].y = handleTip.y;
-      if (pin) { pts[N - 1].x = pin.x; pts[N - 1].y = pin.y; }
+    }
+    if (shape) {
+      // The throw is choreographed: every point follows the curl / roll-out shape. Keep the
+      // previous positions with it so the rope doesn't fling itself when the throw ends.
+      for (let i = 1; i < N; i++) {
+        pts[i].px = pts[i].x; pts[i].py = pts[i].y;
+        pts[i].x = shape[i].x; pts[i].y = shape[i].y;
+      }
     }
 
     const tip = pts[N - 1];
@@ -134,11 +226,11 @@
       crackSound(1.4);
       window.pet.whipHit({ speed: Math.round(speed) });
       lastStrike = t;
-      lastStrikeHand = { x: hand.x, y: hand.y };
     };
-    if (strike && t - strike.t0 >= strike.dur) {
-      // The lash landed on the pet.
-      land(2000);
+    if (strike && t - strike.t0 >= STRIKE_MS) {
+      // The lash snapped out straight onto the pet.
+      land(Math.max(CRACK_SPEED, strike.speed * 2));
+      for (let i = 1; i < N; i++) { pts[i].px = pts[i].x; pts[i].py = pts[i].y; }
       tip.px = tip.x + (tip.x - handleTip.x) * 0.12; // a little recoil
       tip.py = tip.y + 6;
       strike = null;
@@ -148,7 +240,7 @@
       if (speed > CRACK_SPEED && t - lastCrack > 280) {
         lastCrack = t;
         const onPet = pet && tip.x > pet.x - 8 && tip.x < pet.x + pet.w + 8 && tip.y > pet.y - 8 && tip.y < pet.y + pet.h + 8;
-        if (onPet && t - lastStrike > 300) land(speed);
+        if (onPet && charged && t - lastStrike > 300) { charge = 0; land(speed); }
         else burst(tip.x, tip.y, false);
       }
     }
@@ -233,6 +325,33 @@
       }
     }
 
+    // The charge: a ring around your hand that fills as you wind up, then glows and pulses
+    // (and the lash crackles) once it's full and ready to throw.
+    if (charge > 0.01 || strike) {
+      const cx = hand.x + 3, cy = hand.y + 4, R = 15;
+      const full = charge >= 1;
+      const pulse = full ? 0.5 + 0.5 * Math.sin(t / 70) : 0;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = full ? `rgba(255, 236, 90, ${0.75 + 0.25 * pulse})` : `hsl(${30 + 25 * charge}, 95%, ${55 + 10 * charge}%)`;
+      ctx.lineWidth = full ? 3 + pulse * 1.5 : 3;
+      ctx.beginPath(); ctx.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, charge)); ctx.stroke();
+      if (full) {
+        const flash = Math.max(0, 1 - (t - fullAt) / 300);
+        if (flash > 0) {
+          ctx.strokeStyle = `rgba(255, 250, 220, ${flash})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(cx, cy, R + (1 - flash) * 14, 0, Math.PI * 2); ctx.stroke();
+        }
+        if (Math.random() < 0.35) {
+          const p = pts[2 + Math.floor(Math.random() * (N - 2))];
+          sparks.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 1.5, vy: -Math.random() * 1.5, life: 0.6, c: Math.random() < 0.5 ? '#ffe45a' : '#ffffff' });
+        }
+      }
+    }
+
     // Sparks from a crack.
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i];
@@ -249,8 +368,10 @@
   window.pet.on('whip:frame', (f) => {
     if (!hand) reset(f.x, f.y);
     hand = { x: f.x, y: f.y };
+    handTrack.push({ x: f.x, y: f.y, t: performance.now() });
+    if (handTrack.length > 64) handTrack.shift();
     pet = f.pet;
     sound = f.sound !== false;
   });
-  window.pet.on('whip:reset', () => { hand = null; pts = []; strike = null; trail.length = 0; shocks.length = 0; });
+  window.pet.on('whip:reset', () => { hand = null; pts = []; strike = null; trail.length = 0; shocks.length = 0; handTrack.length = 0; armedUntil = 0; charge = 0; });
 })();

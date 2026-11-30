@@ -157,7 +157,6 @@ html, body {
 .plan { color: var(--muted); font-size: 11px; flex-direction: column; gap: 3px; align-items: stretch; }
 .plan .bar { height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
 .plan .bar > div { height: 100%; background: var(--working); border-radius: 2px; }
-.subs { margin-top: 2px; }
 .sub { font-size: 11px; color: #d8cfc8; margin-top: 4px; padding-left: 8px; border-left: 1px dashed rgba(255,255,255,.15); }
 .sub .kind { color: var(--muted); flex-shrink: 0; }
 .spin { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; border: 1.5px solid var(--working); border-right-color: transparent; animation: spin 0.8s linear infinite; align-self: center; }
@@ -285,22 +284,45 @@ button.opt.on { background: rgba(246, 189, 75, 0.2); border-color: rgba(246, 189
 }
 #panel-head .clear:hover { color: var(--text); }
 
-/* ------------------------------------------- subagents: fold / unfold */
-.subs-head { margin: 6px 0 0 15px; display: flex; gap: 6px; align-items: baseline; font-size: 11px; color: #d8cfc8; }
-.subs-head .ico { color: var(--accent, var(--working)); }
-.subs-head .hint { margin-left: auto; color: var(--faint); font-size: 10.5px; }
-.card.expanded .subs-head .hint { display: none; }
-.subs { margin: 2px 0 0 15px; }
-.subs .sub { margin-left: 0; }
-.subs .sub:not(:first-child) { display: none; }
-.card.expanded .subs .sub { display: flex; }
-.card.expanded .subs {
+/* ------------------------------------- "▸ Working •••" and the subagent dropdown */
+.agents { margin: 6px 0 0 15px; }
+.wrow { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #e9e1da; min-width: 0; }
+/* The ▸: a crisp triangle that turns down when the list is open. */
+.wrow .caret {
+  width: 14px; height: 14px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 0; visibility: hidden; transition: transform 0.18s ease; cursor: default; border-radius: 4px;
+}
+.wrow .caret::before { content: ''; border-left: 6px solid var(--accent, var(--working)); border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; margin-left: 2px; }
+.wrow .caret:hover { background: rgba(255, 255, 255, 0.1); }
+.card.has-subs .wrow .caret { visibility: visible; }
+.card.expanded .wrow .caret { transform: rotate(90deg); }
+.wrow .wlabel { font-weight: 600; }
+.wrow .wcount { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wrow .wcount:not(:empty)::before { content: '· '; }
+
+/* Three dots that bounce one after another: left, middle, right, then back right to left. */
+.dots { display: inline-flex; gap: 3px; align-items: flex-end; height: 10px; margin-left: -2px; }
+.dots i { width: 3.5px; height: 3.5px; border-radius: 50%; background: var(--accent, var(--working)); display: block; }
+.dots i:nth-child(1) { animation: dot-l 1.2s ease-in-out infinite; }
+.dots i:nth-child(2) { animation: dot-m 1.2s ease-in-out infinite; }
+.dots i:nth-child(3) { animation: dot-r 1.2s ease-in-out infinite; }
+@keyframes dot-l { 0% { transform: translateY(0); } 12.5% { transform: translateY(-5px); } 25%, 100% { transform: translateY(0); } }
+@keyframes dot-m { 0%, 25% { transform: translateY(0); } 37.5% { transform: translateY(-5px); } 50%, 75% { transform: translateY(0); } 87.5% { transform: translateY(-5px); } 100% { transform: translateY(0); } }
+@keyframes dot-r { 0%, 50% { transform: translateY(0); } 62.5% { transform: translateY(-5px); } 75%, 100% { transform: translateY(0); } }
+.dots[hidden] { display: none; }
+
+.agents .subs { display: none; margin: 2px 0 0 7px; }
+.card.expanded .agents .subs {
+  display: block;
   max-height: 140px;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-right: 4px;
   scrollbar-width: thin;
+  animation: drop 0.18s ease-out;
 }
+@keyframes drop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.subs .sub { margin-left: 0; }
 .subs::-webkit-scrollbar { width: 5px; }
 .subs::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 3px; }
 

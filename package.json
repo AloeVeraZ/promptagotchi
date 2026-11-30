@@ -1,6 +1,6 @@
 {
   "name": "promptagotchi",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A tiny pixel desk pet that lives on top of your screen and keeps an eye on every Claude Code session. Rust core (Tauri), HTML screens.",
   "license": "MIT",
   "private": true,
@@ -11,7 +11,8 @@
     "test": "cargo test --manifest-path src-tauri/Cargo.toml",
     "build:pip": "node scripts/build-pip.mjs",
     "build:volt": "node scripts/build-volt.mjs",
-    "preview": "node scripts/preview-pet.mjs"
+    "preview": "node scripts/preview-pet.mjs",
+    "release": "bash scripts/release.sh"
   },
   "keywords": [
     "claude",

@@ -26,6 +26,11 @@
         <span>Debug</span>
       </button>
     </nav>
+    <button id="btn-update" class="upd" data-phase="idle" title="Check for updates">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14"/></svg>
+      <span class="upd-label">Check for updates</span>
+      <i class="upd-bar"></i>
+    </button>
   </header>
 
   <!-- RUN: the pet and your sessions. A fixed page: only the session list scrolls. -->
@@ -201,7 +206,7 @@
         <div class="hcard">
           <h3>Whip</h3>
           <label class="check"><input type="checkbox" id="chk-whip-sound" /> Crack sound</label>
-          <p class="muted small">Turn it on and off with the shortcut above, then bring your cursor near the pet. Once you’re close enough, the lash swings at the pet by itself, with a whiplash smear on fast swings. When it lands, it cracks, the pet flinches, and it goes into <b>⚡ Hustle mode</b> for a while. Every hit adds time. Misses are silent.</p>
+          <p class="muted small">Turn it on and off with the shortcut above, then wind it up: swinging fast fills a charge ring around your hand, and slowing down drains it. Once the ring glows yellow, swing it at the pet. Within reach, a fast swing throws the lash: it curls into a U, rolls out and snaps straight onto the pet. Each throw spends the whole charge, and just hovering near the pet does nothing. When it lands, it cracks, the pet flinches, and it goes into <b>⚡ Hustle mode</b> for a while. Every hit adds time. Misses are silent.</p>
           <p class="muted small"><b>Hustle mode is only the pet’s animation.</b> It types and moves faster on screen. It never touches Claude, your sessions or your code: nothing about how Claude works changes. (For a faster Claude, Claude Code has <code>/fast</code>.)</p>
         </div>
 

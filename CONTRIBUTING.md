@@ -27,6 +27,7 @@ npm test         # cargo test
 | `src-tauri/src/pets.rs` | Pet discovery, loading, Codex atlas support |
 | `src-tauri/src/geometry.rs` | Pet size per screen, placement, where the list opens |
 | `src-tauri/src/simulator.rs` | Pretend sessions for testing |
+| `src-tauri/src/updater.rs` | Update checks and installs from GitHub Releases (the Update button) |
 | `src-tauri/src/lib.rs` | Windows, tray and menus, shortcuts, click-through, the whip, the `ipc` command |
 | `src/renderer/bridge.js` | How the pages talk to the Rust core |
 | `src/renderer/pet.*`, `panel.*`, `whip.*` | The pet, the session list, the whip |

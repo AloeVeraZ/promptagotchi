@@ -16,6 +16,7 @@ pub mod session_files;
 pub mod sessions;
 pub mod simulator;
 pub mod transcripts;
+pub mod updater;
 pub mod util;
 
 use config::{Config, Place};
@@ -786,6 +787,7 @@ fn app_state(app: &AppHandle) -> Value {
         "shortcuts": { "shortcut": cfg(app).shortcut, "whipShortcut": cfg(app).whip_shortcut, "ok": a.shortcut_ok.lock().unwrap().clone() },
         "eventCount": a.event_count.load(Ordering::Relaxed),
         "version": app.package_info().version.to_string(),
+        "update": app.state::<updater::UpdateState>().snapshot(),
         "packaged": packaged,
         "runtime": format!("Rust core · Tauri {} · system WebKit", tauri::VERSION),
         "os": a.os,
@@ -854,6 +856,8 @@ fn act(app: &AppHandle, name: &str, arg: Value) -> Value {
         "setWhip" => { set_whip(app, arg.as_bool().unwrap_or(false)); Value::Bool(true) }
         "setWhipSound" => { set_cfg(app, |c| c.whip_sound = arg.as_bool().unwrap_or(true)); Value::Bool(true) }
         "setShortcut" => set_shortcut(app, &arg),
+        "checkUpdate" => { updater::check(app, false); Value::Bool(true) }
+        "installUpdate" => { updater::install(app); Value::Bool(true) }
         _ => return json!({ "error": format!("unknown action {name}") }),
     };
     rebuild_menus(app);
@@ -1166,6 +1170,8 @@ pub fn run() {
         .plugin(tauri_nspanel::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updater::UpdateState::default())
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--background"])))
         .register_uri_scheme_protocol("pet", |_ctx, req| {
             let url = req.uri().to_string();
@@ -1261,6 +1267,7 @@ pub fn run() {
                 let h = handle.clone();
                 std::thread::spawn(move || dispatcher(h, rx));
             }
+            updater::spawn_checker(handle.clone());
             for f in [pointer_loop as fn(AppHandle), frontmost_loop, whip_loop] {
                 let h = handle.clone();
                 std::thread::spawn(move || f(h));

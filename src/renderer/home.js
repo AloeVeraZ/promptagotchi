@@ -340,9 +340,43 @@
     renderDebug();
   }
 
-  window.control.on('control:state', (s) => { state = s; renderAll(); });
+  // ------------------------------------------------------- update button
+  // Checks GitHub Releases for a newer version (the app also checks by itself at launch).
+  // Click it when it says "Update to …" and it downloads, installs and reopens the app.
+  const updBtn = $('#btn-update');
+  let upd = { phase: 'idle' };
+  function renderUpdate() {
+    const u = upd || { phase: 'idle' };
+    const label = {
+      idle: 'Check for updates',
+      checking: 'Checking…',
+      current: 'Up to date',
+      available: `Update to ${u.version || 'the new version'}`,
+      downloading: `Downloading ${u.progress != null ? u.progress + '%' : '…'}`,
+      installing: 'Installing…',
+      restarting: 'Reopening…',
+      error: 'Update failed · retry',
+    }[u.phase] || 'Check for updates';
+    updBtn.dataset.phase = u.phase;
+    updBtn.querySelector('.upd-label').textContent = label;
+    updBtn.style.setProperty('--p', (u.progress || 0) + '%');
+    const cur = u.current ? `You have ${u.current}. ` : '';
+    updBtn.title = u.phase === 'available'
+      ? `${cur}Promptagotchi ${u.version} is out. Click to download it, install it and reopen.${u.note ? ' ' + u.note : ''}`
+      : u.phase === 'error' ? `${u.error || 'Something went wrong.'} Click to try again.`
+      : u.phase === 'current' ? `${cur}That's the latest release. Click to check again.`
+      : `${cur}Click to check GitHub for a newer release.`;
+  }
+  updBtn.addEventListener('click', () => {
+    if (['checking', 'downloading', 'installing', 'restarting'].includes(upd.phase)) return;
+    window.control.act(upd.phase === 'available' ? 'installUpdate' : 'checkUpdate');
+  });
+  window.control.on('update:state', (u) => { upd = u; renderUpdate(); });
+
+  window.control.on('control:state', (s) => { state = s; if (s.update) { upd = s.update; renderUpdate(); } renderAll(); });
   window.control.get().then((s) => {
     state = s;
+    if (s.update) { upd = s.update; renderUpdate(); }
     renderAll();
     addEvents(s.recentEvents || []);
   });

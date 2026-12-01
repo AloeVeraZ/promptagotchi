@@ -63,6 +63,22 @@
   const ICONS = { run: '›_', read: '¶', edit: '✎', search: '⌕', web: '◍', agent: '◆', plan: '☰', ask: '?', skill: '✦', tool: '⚙', think: '…', ok: '✓' };
   const icon = (k) => ICONS[k] || '•';
 
+  // The one word next to the bouncing dots: what the session is doing, in a word.
+  const WORDS = { run: 'Running', read: 'Reading', edit: 'Editing', search: 'Searching', web: 'Browsing', agent: 'Delegating', plan: 'Planning', ask: 'Asking', skill: 'Working', tool: 'Working', think: 'Thinking' };
+  function statusWord(s) {
+    if (s.state !== 'working') return '';
+    return (s.activity && WORDS[s.activity.icon]) || 'Working';
+  }
+
+  // How fast the dots bounce: quicker while the session is busy with tools, quicker still in
+  // Hustle mode (after a whip hit). Seconds per left-right-left cycle.
+  let hustleUntil = 0;
+  function dotSpeed(s) {
+    const busy = s.activity && s.activity.at && Date.now() - s.activity.at < 5000 && s.activity.icon !== 'think';
+    const base = busy ? 0.9 : 1.3;
+    return Date.now() < hustleUntil ? +(base / 2.4).toFixed(2) : base;
+  }
+
   function isQuiet(s) {
     return s.state === 'idle' && Date.now() - s.updatedAt > (cfg.quietAfterHours || 12) * 3600e3;
   }
@@ -336,10 +352,16 @@
     const showRow = s.state === 'working' || nSubs > 0;
     agents.hidden = !showRow;
     if (showRow) {
-      const label = s.state === 'working' ? 'Working' : `${nSubs} subagent${nSubs === 1 ? '' : 's'}`;
+      const label = s.state === 'working' ? statusWord(s) : `${nSubs} subagent${nSubs === 1 ? '' : 's'}`;
       const wlabel = agents.querySelector('.wlabel');
       if (wlabel.textContent !== label) wlabel.textContent = label;
-      agents.querySelector('.dots').hidden = s.state !== 'working';
+      // The full detail ("Running: npm test") stays a hover away.
+      const tip = s.activity && s.activity.text ? s.activity.text : '';
+      if (wlabel.title !== tip) wlabel.title = tip;
+      const dots = agents.querySelector('.dots');
+      dots.hidden = s.state !== 'working';
+      const dur = dotSpeed(s) + 's';
+      if (dots.style.getPropertyValue('--dot-dur') !== dur) dots.style.setProperty('--dot-dur', dur);
       const count = s.state === 'working' && nSubs ? `${nSubs} subagent${nSubs === 1 ? '' : 's'}` : '';
       const wcount = agents.querySelector('.wcount');
       if (wcount.textContent !== count) wcount.textContent = count;
@@ -356,9 +378,9 @@
       }
     }
 
-    // What the main session itself is doing right now.
+    // A session waiting on you with no prompt to show here: say what it was doing.
     html = '';
-    if ((s.state === 'working' || (s.state === 'question' && !s.question)) && s.activity) {
+    if (s.state === 'question' && !s.question && s.activity) {
       html += `<div class="activity"><span class="ico">${esc(icon(s.activity.icon))}</span><span class="txt">${esc(s.activity.text)}</span></div>`;
     }
     const actslot = el.querySelector('.actslot');
@@ -554,7 +576,7 @@
   window.pet.on('panel-state', ({ open }) => setOpen(open));
   window.pet.on('hide-toast', hideToast);
   let hustleEnds = 0;
-  window.pet.on('hustle', ({ until }) => { hustleEnds = until; tickHustle(); });
+  window.pet.on('hustle', ({ until }) => { hustleEnds = until; hustleUntil = until; tickHustle(); render(); });
   function tickHustle() {
     const chip = head.querySelector('.hustle');
     const left = Math.ceil((hustleEnds - Date.now()) / 1000);

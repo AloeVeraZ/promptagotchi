@@ -55,7 +55,16 @@ fn tick(store: &Store, cache: &mut HashMap<PathBuf, (SystemTime, Value)>) {
         }
     }
     cache.retain(|k, _| live.contains(k));
+    let targets = match store.lock() {
+        Ok(mut s) => { s.sync_from_files(&records); s.subagent_targets() }
+        Err(_) => return,
+    };
+    // Running subagents, from their own transcript files (read outside the lock).
+    let projects = paths::get().claude_projects();
+    let found: Vec<_> = targets.into_iter().map(|(key, sid, cwd)| (key, crate::transcripts::active_subagents(&projects, &sid, cwd.as_deref()))).collect();
     if let Ok(mut s) = store.lock() {
-        s.sync_from_files(&records);
+        for (key, subs) in found {
+            s.set_file_subagents(&key, subs);
+        }
     }
 }

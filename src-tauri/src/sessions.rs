@@ -77,6 +77,8 @@ pub struct Session {
     last_hook_at: i64,
     activity: Option<Value>,
     subagents: Vec<Sub>,
+    /// Running subagents found from their transcript files (background ones send no hooks).
+    file_subs: Vec<crate::transcripts::FileSub>,
     plan: Option<Vec<(String, String)>>,
     last_prompt: Option<String>,
     working_since: Option<i64>,
@@ -90,13 +92,30 @@ pub struct Session {
     last_stop_at: Option<i64>,
 }
 
+/// Hook-reported subagents, plus the running ones only their transcript files know about
+/// (background subagents send no hooks).
+fn subagents_view(s: &Session) -> Vec<Value> {
+    let mut list: Vec<Value> = s.subagents.iter().map(|a| {
+        let file = s.file_subs.iter().find(|f| f.id == a.id);
+        let activity = a.activity.clone().or_else(|| file.and_then(|f| f.activity.clone()));
+        json!({ "id": a.id, "type": a.kind, "description": a.description, "since": a.since, "activity": activity })
+    }).collect();
+    for f in &s.file_subs {
+        let known = s.subagents.iter().any(|a| a.id == f.id || (a.id.starts_with("pending:") && a.description == f.description));
+        if !known {
+            list.push(json!({ "id": f.id, "type": f.kind, "description": f.description, "since": f.since, "activity": f.activity }));
+        }
+    }
+    list
+}
+
 impl Session {
     fn new(id: &str) -> Session {
         let now = now_ms();
         Session {
             key: id.into(), session_id: id.into(), pid: None, host_session_id: None, entrypoint: None, title: None, cwd: None,
             host: Host::default(), from_file: false, file_status: None, file_status_at: None, hook_working: false, hooked: false,
-            last_hook_at: 0, activity: None, subagents: Vec::new(), plan: None, last_prompt: None, working_since: None,
+            last_hook_at: 0, activity: None, subagents: Vec::new(), file_subs: Vec::new(), plan: None, last_prompt: None, working_since: None,
             attention: None, ended: false, ended_at: None, dismissed: false, started_at: now, updated_at: now, pending_ask: None, last_stop_at: None,
         }
     }
@@ -289,6 +308,19 @@ impl SessionStore {
 
     // ------------------------------------------------------------- status files
     /// `records`: parsed ~/.claude/sessions/*.json whose pid is alive.
+    /// Sessions whose subagent transcripts are worth looking at: (key, session id, cwd).
+    pub fn subagent_targets(&self) -> Vec<(String, String, Option<String>)> {
+        self.sessions.values().filter(|s| !s.ended && !s.dismissed).map(|s| (s.key.clone(), s.session_id.clone(), s.cwd.clone())).collect()
+    }
+
+    pub fn set_file_subagents(&mut self, key: &str, subs: Vec<crate::transcripts::FileSub>) {
+        let Some(s) = self.sessions.get_mut(key) else { return };
+        if s.file_subs != subs {
+            s.file_subs = subs;
+            self.changed();
+        }
+    }
+
     pub fn sync_from_files(&mut self, records: &[Value]) {
         let mut seen = std::collections::HashSet::new();
         for r in records {
@@ -767,7 +799,7 @@ impl SessionStore {
             "project": s.project(), "cwd": s.cwd, "state": state, "attention": att,
             "activity": if state == "working" || state == "question" { s.activity.clone() } else { None },
             "lastActivity": s.activity,
-            "subagents": s.subagents.iter().map(|a| json!({ "id": a.id, "type": a.kind, "description": a.description, "since": a.since, "activity": a.activity })).collect::<Vec<_>>(),
+            "subagents": if state == "ended" { Vec::new() } else { subagents_view(s) },
             "plan": plan, "lastPrompt": s.last_prompt, "stale": stale, "endedAt": s.ended_at, "workingSince": s.working_since,
             "updatedAt": s.updated_at, "hooked": s.hooked, "host": Value::Object(host),
             "question": q.map(|q| json!({

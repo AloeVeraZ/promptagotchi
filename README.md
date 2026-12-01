@@ -25,7 +25,7 @@ It types on its little laptop while Claude works, waves a question mark when a s
   | Claude is working | Types on its laptop (a number bubble shows how many sessions are working) |
   | Nothing going on | Stands around and blinks, then naps (**z z**) |
 
-- **Hover for the stack:** one card per session, with its title and project, the live activity ("Running: npm test", "Editing src/app.ts"), the current plan step ("Step 3/7 · Draw pixel pet"), and a **▸ Working •••** line. When the session has subagents running, hover the ▸ and they drop down, each with what it's doing.
+- **Hover for the stack:** one card per session, with its title and project, the live activity ("Running: npm test", "Editing src/app.ts"), the current plan step ("Step 3/7 · Draw pixel pet"), and one word for what it's doing right now (**Thinking •••**, **Running •••**, **Editing •••**…). The dots bounce faster while it's busy, and faster still in Hustle mode. When the session has subagents running (background ones too), hover the ▸ and they drop down, each with what it's doing.
 - **Answer from the pet:** permission prompts get **Allow / Deny** buttons. Claude's multiple-choice questions get the option buttons. See [Answering prompts](#answering-prompts).
 - **Click to jump:** click a card (or the pet itself, to go to whoever needs you most) and it opens that exact session. That's the Claude desktop app's Code tab, a Terminal.app / iTerm2 tab, or VS Code.
 - **Works with zero setup:** it reads Claude Code's own session status files. Connect the optional hooks for the live details.
@@ -90,7 +90,7 @@ Close the window and the pet keeps running; it lives in the menu bar.
 | Do this | To |
 | --- | --- |
 | Hover the pet | See your sessions: the three nearest the pet, and scroll for the rest |
-| Hover the ▸ next to **Working** | Drop down that session's subagents |
+| Hover the ▸ next to **Thinking** / **Running** / … | Drop down that session's subagents |
 | Click the pet | Jump to the session that needs you (or pin the list open) |
 | Click a card | Open that exact session |
 | Press **×** on a card | Close a finished or closed session. They stay until you do. **Clear finished** closes them all. |

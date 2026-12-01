@@ -34,6 +34,8 @@ Promptagotchi polls that folder once a second (plus `fs.watch`), and only keeps 
 | `UserPromptSubmit` | async | Working starts; the session title |
 | `PreToolUse`, `PostToolUse`, `PostToolUseFailure` | async | "Running: npm test", "Editing app.ts"; plan steps from `TodoWrite` / `update_plan` |
 | `SubagentStart`, `SubagentStop` | async | The subagent list, and what each subagent is doing |
+
+Background subagents (and ones resumed with `SendMessage`) don't send `SubagentStart` / `SubagentStop`, so Promptagotchi also looks at each session's `~/.claude/projects/<folder>/<sessionId>/subagents/agent-<id>.jsonl` files once a second. A subagent counts as running until its file ends with its final reply (or a finished hand-back), or the file goes quiet for 15 minutes. Its description comes from the `.meta.json` next to it, and what it's doing from its latest tool call. Only the tail of each file is read.
 | `Notification` | async | "Needs your permission" and similar |
 | `Stop` | async | Done, with Claude's last message |
 | `PermissionRequest` | sync* | Allow / Deny from the pet |

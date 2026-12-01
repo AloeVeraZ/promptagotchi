@@ -1,6 +1,6 @@
 {
   "name": "promptagotchi",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "A tiny pixel desk pet that lives on top of your screen and keeps an eye on every Claude Code session. Rust core (Tauri), HTML screens.",
   "license": "MIT",
   "private": true,

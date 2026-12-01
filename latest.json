@@ -1,0 +1,11 @@
+{
+  "platforms": {
+    "darwin-aarch64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRU2xSSHp0c1U0WkFodjR6OGVIZld6NEsvL3VJYWVKMUc4aUVKUzIyRWJCK0VGY1Q0ZE1rNFBxc1d3cHhaN0ltcW1xTzVUMU1lZlQxZEI5UXF5dFo3YldkYmx5bjR4MmdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MTAwMTQwCWZpbGU6UHJvbXB0YWdvdGNoaS0wLjMuMS1tYWNPUy1hcm02NC5hcHAudGFyLmd6CjdTS1NOeENXQXpFa2I1anZhVnlKUXZnZVordkxVMzJKT2w5eGlKRFBBT2pYUXVUMENjNURONDNzUjJwNmNjVXhGZENURWNMQWdQYjQ2RGZiOGRRdUJ3PT0K",
+      "url": "https://raw.githubusercontent.com/AloeVeraZ/promptagotchi/updates/Promptagotchi-0.3.1-macOS-arm64.app.tar.gz"
+    }
+  },
+  "version": "0.3.1",
+  "notes": "Promptagotchi 0.3.1",
+  "pub_date": "2026-12-01T04:42:20.931Z"
+}
